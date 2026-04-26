@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0d10" />
+<title>Net Worth Tracker — Preview</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:#0b0d10; --panel:#12161b; --panel2:#171c22; --border:#222933;
+    --text:#e6e8eb; --muted:#8a93a0; --accent:#34d399; --accent2:#60a5fa;
+    --danger:#f87171; --warn:#fbbf24;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    background: var(--bg); color: var(--text);
+    font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  button { font: inherit; cursor: pointer; border: 0; background: var(--panel2); color: var(--text); border-radius: 6px; padding: 6px 10px; }
+  button:hover { background: var(--border); }
+  input, textarea { font: inherit; color: inherit; background: var(--panel2); border: 0; border-radius: 6px; padding: 6px 8px; outline: none; }
+  input:focus { box-shadow: 0 0 0 1px var(--accent2); }
+  .ticker-bar { border-bottom: 1px solid var(--border); background: var(--panel); display: flex; align-items: center; gap: 12px; padding: 8px 12px; overflow: hidden; position: sticky; top: 0; z-index: 10; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; box-shadow: 0 0 0 4px rgba(52, 211, 153, .15); }
+  .ticker-track { display: flex; gap: 24px; white-space: nowrap; animation: scroll 60s linear infinite; }
+  .ticker-track:hover { animation-play-state: paused; }
+  @keyframes scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+  .ticker-item { display: inline-flex; gap: 6px; align-items: baseline; font-size: 13px; }
+  .ticker-item .sym { color: var(--muted); font-family: ui-monospace, monospace; font-size: 11px; }
+  .up { color: var(--accent); }
+  .down { color: var(--danger); }
+  .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  header.hero { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; margin-bottom: 16px; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .nw-num { font-family: ui-monospace, monospace; font-size: 36px; font-weight: 600; }
+  .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-bottom: 16px; }
+  @media (min-width: 700px) { .stat-grid { grid-template-columns: repeat(4, minmax(0,1fr)); } }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .stat.accent { background: rgba(52, 211, 153, .06); border-color: rgba(52, 211, 153, .3); }
+  .stat .v { font-family: ui-monospace, monospace; font-size: 16px; margin-top: 4px; }
+  .stat .v.muted { color: var(--muted); }
+  .stat .v.danger { color: var(--danger); }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+  .panel-h { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .panel-h h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .grid-2 { display: grid; gap: 16px; }
+  @media (min-width: 900px) { .grid-2 { grid-template-columns: 2fr 1fr; } }
+  .grid-3 { display: grid; gap: 16px; }
+  @media (min-width: 900px) { .grid-3 { grid-template-columns: 2fr 1fr; } }
+  .row { display: grid; grid-template-columns: minmax(0,1.4fr) 110px 1fr 24px; gap: 8px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--border); }
+  .row input.name { background: var(--panel2); padding: 6px 8px; border-radius: 6px; min-width: 0; }
+  .row input.value { background: var(--panel2); padding: 6px 8px; border-radius: 6px; text-align: right; font-family: ui-monospace, monospace; }
+  .row input.value.debt { color: var(--danger); }
+  .flag { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px; cursor: pointer; user-select: none; background: var(--panel2); color: var(--muted); }
+  .flag.on { background: var(--accent2); color: var(--bg); }
+  .flag-row { display: flex; flex-wrap: wrap; gap: 4px; }
+  .x-btn { color: var(--muted); background: transparent; padding: 2px 6px; }
+  .x-btn:hover { color: var(--danger); background: transparent; }
+  .cat-h { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .cat-h .swatch { width: 10px; height: 10px; border-radius: 50%; }
+  .cat-h h4 { margin: 0; font-size: 14px; flex: 1; }
+  .small { font-size: 11px; color: var(--muted); }
+  footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+  .banner { background: rgba(96, 165, 250, .08); border: 1px solid rgba(96, 165, 250, .25); color: var(--accent2); padding: 10px 12px; border-radius: 8px; margin: 12px 0; font-size: 13px; }
+  .chart-wrap { padding: 12px 16px; height: 280px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table th, table td { padding: 8px 12px; text-align: left; }
+  table tr { border-top: 1px solid var(--border); }
+  table th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; background: var(--panel); }
+  .right { text-align: right; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+  details > summary { cursor: pointer; padding: 8px 12px; color: var(--muted); }
+  .add-cat { display: block; width: 100%; border: 1px dashed var(--border); background: transparent; color: var(--muted); padding: 12px; border-radius: 10px; }
+</style>
+</head>
+<body>
+  <div class="ticker-bar">
+    <span class="dot"></span>
+    <span class="small mono" id="tickerStatus">Demo data</span>
+    <div style="flex: 1; overflow: hidden;">
+      <div class="ticker-track" id="tickerTrack"></div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="banner">
+      <strong>Preview mode.</strong> This is a static demo of the dashboard. Live ticker uses placeholder values; your edits save to this device only. The full version (with real-time Yahoo prices) is on branch <code>claude/net-worth-tracker-LTun3</code> and deploys to Vercel.
+    </div>
+
+    <header class="hero">
+      <div>
+        <div class="label">Net Worth</div>
+        <div class="nw-num" id="netWorth">$0</div>
+        <div class="small" id="vsLast"></div>
+      </div>
+      <div class="toolbar">
+        <button id="snapshotBtn">📸 Take snapshot</button>
+        <button id="exportBtn">Export JSON</button>
+        <button id="resetBtn">Reset demo</button>
+      </div>
+    </header>
+
+    <section class="stat-grid" id="statGrid"></section>
+
+    <section class="grid-2" style="margin-bottom: 16px;">
+      <div class="panel">
+        <div class="panel-h"><h3>Net Worth Over Time</h3><span class="small" id="snapCount"></span></div>
+        <div class="chart-wrap"><canvas id="lineChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h3>Allocation by Category</h3></div>
+        <div class="chart-wrap"><canvas id="donutChart"></canvas></div>
+      </div>
+    </section>
+
+    <section class="grid-2" style="margin-bottom: 16px;">
+      <div class="panel">
+        <div class="panel-h"><h3>Liquid vs Illiquid</h3></div>
+        <div class="chart-wrap"><canvas id="liqChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h3>Snapshots</h3><span class="small" id="snapCount2"></span></div>
+        <div id="snapList"></div>
+      </div>
+    </section>
+
+    <section style="margin-bottom: 16px;">
+      <h2 style="font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin: 16px 0 8px;">Items</h2>
+      <div id="categoriesList"></div>
+      <button class="add-cat" id="addCatBtn">+ Add category</button>
+      <div class="small" style="margin-top:8px;">Tap the flag chips to toggle. Tag mortgage as <em>Debt + Property</em> so it nets against home equity. Add an "Anthropic Equity" line under Private Equity any time.</div>
+    </section>
+
+    <footer>Data is stored locally on this device. Tap "Export JSON" to back it up. To get live stock prices, deploy to Vercel — see the README/instructions.</footer>
+  </div>
+
+<script>
+const KEY = 'net-worth-tracker.preview.v1';
+const FLAGS = ['liquid','super','property','debt'];
+const FLAG_LABEL = { liquid:'Liquid', super:'Super', property:'Property', debt:'Debt' };
+const PALETTE = ['#34d399','#60a5fa','#a78bfa','#fbbf24','#f97316','#f87171','#22d3ee','#f472b6'];
+
+function uid() { return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
+function fmtAUD(n) { return (n||0).toLocaleString('en-AU',{style:'currency',currency:'AUD',maximumFractionDigits:0}); }
+function fmtAUDc(n) { const a=Math.abs(n||0); if(a>=1e6) return '$'+(n/1e6).toFixed(2)+'M'; if(a>=1e3) return '$'+(n/1e3).toFixed(0)+'k'; return '$'+(n||0).toFixed(0); }
+function shortDate(iso) { return new Date(iso).toLocaleDateString('en-AU',{day:'2-digit',month:'short',year:'2-digit'}); }
+
+function defaultState() {
+  const cats = [
+    { id:'c-cash', name:'Cash', order:0, color:'#34d399' },
+    { id:'c-inv', name:'Investments', order:1, color:'#60a5fa' },
+    { id:'c-eq', name:'Private Equity', order:2, color:'#a78bfa' },
+    { id:'c-sup', name:'Super', order:3, color:'#fbbf24' },
+    { id:'c-prop', name:'Property', order:4, color:'#f97316' },
+    { id:'c-deb', name:'Liabilities', order:5, color:'#f87171' },
+  ];
+  const items = [
+    { id:uid(), categoryId:'c-cash', name:'Smart Access', value:1146.18, flags:['liquid'] },
+    { id:uid(), categoryId:'c-cash', name:'Netbank Saver', value:522458.89, flags:['liquid'] },
+    { id:uid(), categoryId:'c-cash', name:'CDIA', value:0, flags:['liquid'] },
+    { id:uid(), categoryId:'c-cash', name:'NAB', value:1649763.48, flags:['liquid'] },
+    { id:uid(), categoryId:'c-inv', name:'Index fund', value:1001094.86, flags:['liquid'] },
+    { id:uid(), categoryId:'c-eq', name:'Google equity', value:201721.18, flags:[] },
+    { id:uid(), categoryId:'c-eq', name:'Stripe Equity', value:10414082.63, flags:[] },
+    { id:uid(), categoryId:'c-eq', name:'Anthropic Equity', value:0, flags:[] },
+    { id:uid(), categoryId:'c-sup', name:'Super', value:364481.72, flags:['super'] },
+    { id:uid(), categoryId:'c-prop', name:'House value', value:2750000, flags:['property'] },
+    { id:uid(), categoryId:'c-deb', name:'Mortgage', value:1649763.48, flags:['debt','property'] },
+  ];
+  // Seed two synthetic snapshots so charts have something to show
+  const now = Date.now();
+  const snap = (offsetDays, mult) => {
+    const d = new Date(now - offsetDays*86400000).toISOString();
+    const snapItems = items.map(it => ({ ...it, value: Math.round(it.value * mult), categoryName: cats.find(c=>c.id===it.categoryId).name }));
+    return { id: uid(), date: d, label: '', items: snapItems, totals: computeTotals(snapItems) };
+  };
+  return { categories: cats, items, snapshots: [snap(90, 0.92), snap(60, 0.95), snap(30, 0.98)] };
+}
+
+function computeTotals(items) {
+  let assetsExSuper=0, assetsIncSuper=0, liquid=0, superT=0, house=0, mortgage=0, debtsExMortgage=0;
+  for (const it of items) {
+    const v = +it.value || 0;
+    const isDebt = it.flags.includes('debt');
+    const isSuper = it.flags.includes('super');
+    const isProp = it.flags.includes('property');
+    const isLiq = it.flags.includes('liquid');
+    if (isDebt && isProp) mortgage += v;
+    else if (isDebt) debtsExMortgage += v;
+    else if (isProp) house += v;
+    else if (isSuper) { superT += v; assetsIncSuper += v; }
+    else { assetsExSuper += v; assetsIncSuper += v; if (isLiq) liquid += v; }
+  }
+  const homeEquity = house - mortgage;
+  const totalLiquid = liquid - debtsExMortgage;
+  const totalLiquidPlusHouse = totalLiquid + homeEquity;
+  const netWorth = assetsIncSuper + house - mortgage - debtsExMortgage;
+  return { assetsExSuper, assetsIncSuper, totalLiquid, totalLiquidPlusHouse, homeEquity, netWorth, house, mortgage, superT };
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return defaultState();
+    return JSON.parse(raw);
+  } catch { return defaultState(); }
+}
+function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
+
+let state = load();
+
+function render() {
+  const totals = computeTotals(state.items);
+  document.getElementById('netWorth').textContent = fmtAUD(totals.netWorth);
+
+  const lastSnap = state.snapshots.length ? [...state.snapshots].sort((a,b)=>b.date.localeCompare(a.date))[0] : null;
+  const vsEl = document.getElementById('vsLast');
+  if (lastSnap) {
+    const delta = totals.netWorth - lastSnap.totals.netWorth;
+    vsEl.innerHTML = `<span class="${delta>=0?'up':'down'} mono">${delta>=0?'▲':'▼'} ${fmtAUD(Math.abs(delta))}</span> <span style="color:var(--muted)">vs ${shortDate(lastSnap.date)}</span>`;
+  } else { vsEl.textContent = ''; }
+
+  const stats = [
+    { label:'Total Liquid', v: totals.totalLiquid, accent: true },
+    { label:'Liquid + House', v: totals.totalLiquidPlusHouse },
+    { label:'Assets ex Super', v: totals.assetsExSuper },
+    { label:'Assets inc Super', v: totals.assetsIncSuper },
+    { label:'House Value', v: totals.house, muted: true },
+    { label:'Mortgage', v: -totals.mortgage, muted: true },
+    { label:'Home Equity', v: totals.homeEquity, muted: true },
+    { label:'Super', v: totals.superT, muted: true },
+  ];
+  document.getElementById('statGrid').innerHTML = stats.map(s => `
+    <div class="stat ${s.accent?'accent':''}">
+      <div class="label">${s.label}</div>
+      <div class="v ${s.v<0?'danger':(s.muted?'muted':'')}">${fmtAUD(s.v)}</div>
+    </div>`).join('');
+
+  document.getElementById('snapCount').textContent = state.snapshots.length + ' snapshots';
+  document.getElementById('snapCount2').textContent = state.snapshots.length + ' taken';
+
+  renderCategories();
+  renderSnapshots();
+  renderCharts(totals);
+}
+
+function renderCategories() {
+  const cats = [...state.categories].sort((a,b)=>a.order-b.order);
+  const container = document.getElementById('categoriesList');
+  container.innerHTML = cats.map(c => {
+    const items = state.items.filter(it => it.categoryId === c.id);
+    const sub = items.reduce((s,it)=> s + (it.flags.includes('debt') ? -it.value : it.value), 0);
+    return `
+      <div class="panel" style="margin-bottom:12px;">
+        <div class="cat-h">
+          <span class="swatch" style="background:${c.color||'#60a5fa'}"></span>
+          <h4>${escapeHtml(c.name)}</h4>
+          <span class="mono small">${fmtAUD(sub)}</span>
+          <button data-act="add" data-cat="${c.id}">+ Add</button>
+          <button class="x-btn" data-act="del-cat" data-cat="${c.id}" title="Delete category">×</button>
+        </div>
+        ${items.length === 0 ? '<div class="small" style="padding:10px 12px;">No items.</div>' :
+          items.map(it => `
+            <div class="row" data-id="${it.id}">
+              <input class="name" value="${escapeAttr(it.name)}" data-field="name" placeholder="Item name" />
+              <input class="value ${it.flags.includes('debt')?'debt':''}" value="${it.value}" data-field="value" inputmode="decimal" />
+              <div class="flag-row">
+                ${FLAGS.map(f => `<span class="flag ${it.flags.includes(f)?'on':''}" data-flag="${f}">${FLAG_LABEL[f]}</span>`).join('')}
+              </div>
+              <button class="x-btn" data-act="del-item" title="Delete">×</button>
+            </div>`).join('')
+        }
+      </div>`;
+  }).join('');
+
+  container.querySelectorAll('input[data-field]').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const row = e.target.closest('.row');
+      const it = state.items.find(x => x.id === row.dataset.id);
+      if (!it) return;
+      const f = e.target.dataset.field;
+      if (f === 'name') it.name = e.target.value;
+      else if (f === 'value') {
+        const cleaned = e.target.value.replace(/[^0-9.\-]/g,'');
+        it.value = cleaned === '' || cleaned === '-' ? 0 : Number(cleaned);
+      }
+      save(state);
+      // re-render only header stats (cheap)
+      render();
+    });
+  });
+  container.querySelectorAll('.flag').forEach(el => {
+    el.addEventListener('click', e => {
+      const row = el.closest('.row');
+      const it = state.items.find(x => x.id === row.dataset.id);
+      const f = el.dataset.flag;
+      if (it.flags.includes(f)) it.flags = it.flags.filter(x=>x!==f);
+      else it.flags.push(f);
+      save(state); render();
+    });
+  });
+  container.querySelectorAll('button[data-act="add"]').forEach(b => {
+    b.addEventListener('click', () => {
+      state.items.push({ id: uid(), categoryId: b.dataset.cat, name: '', value: 0, flags: [] });
+      save(state); render();
+    });
+  });
+  container.querySelectorAll('button[data-act="del-item"]').forEach(b => {
+    b.addEventListener('click', e => {
+      const row = e.target.closest('.row');
+      state.items = state.items.filter(x => x.id !== row.dataset.id);
+      save(state); render();
+    });
+  });
+  container.querySelectorAll('button[data-act="del-cat"]').forEach(b => {
+    b.addEventListener('click', () => {
+      const id = b.dataset.cat;
+      const inCat = state.items.filter(it => it.categoryId === id).length;
+      if (inCat > 0 && !confirm(`Delete category and ${inCat} item(s)?`)) return;
+      state.items = state.items.filter(it => it.categoryId !== id);
+      state.categories = state.categories.filter(c => c.id !== id);
+      save(state); render();
+    });
+  });
+}
+
+function renderSnapshots() {
+  const list = [...state.snapshots].sort((a,b)=>b.date.localeCompare(a.date));
+  const el = document.getElementById('snapList');
+  if (list.length === 0) { el.innerHTML = '<div class="small" style="padding:10px 12px;">None yet. Tap "Take snapshot" to start tracking month-on-month.</div>'; return; }
+  el.innerHTML = `<table>
+    <thead><tr><th>Date</th><th>Net Worth</th><th class="right">Liquid</th><th></th></tr></thead>
+    <tbody>${list.map(s => `<tr>
+      <td class="mono small">${shortDate(s.date)}</td>
+      <td class="mono">${fmtAUD(s.totals.netWorth)}</td>
+      <td class="right mono small" style="color:var(--muted)">${fmtAUD(s.totals.totalLiquid)}</td>
+      <td class="right"><button class="x-btn" data-snap="${s.id}">×</button></td>
+    </tr>`).join('')}</tbody></table>`;
+  el.querySelectorAll('button[data-snap]').forEach(b => b.addEventListener('click', () => {
+    if (!confirm('Delete snapshot?')) return;
+    state.snapshots = state.snapshots.filter(s => s.id !== b.dataset.snap);
+    save(state); render();
+  }));
+}
+
+let lineChartObj=null, donutObj=null, liqObj=null;
+function renderCharts(totals) {
+  Chart.defaults.color = '#8a93a0';
+  Chart.defaults.borderColor = '#222933';
+  Chart.defaults.font.family = 'ui-sans-serif, system-ui, sans-serif';
+
+  const sorted = [...state.snapshots].sort((a,b)=>a.date.localeCompare(b.date));
+  const labels = sorted.map(s => shortDate(s.date));
+  const nw = sorted.map(s => Math.round(s.totals.netWorth));
+  const liq = sorted.map(s => Math.round(s.totals.totalLiquid));
+  const liqH = sorted.map(s => Math.round(s.totals.totalLiquidPlusHouse));
+
+  if (lineChartObj) lineChartObj.destroy();
+  lineChartObj = new Chart(document.getElementById('lineChart'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'Net Worth', data: nw, borderColor: '#34d399', backgroundColor: 'transparent', borderWidth: 2.5, tension: .25 },
+      { label: 'Liquid', data: liq, borderColor: '#60a5fa', backgroundColor: 'transparent', borderWidth: 1.5, tension: .25 },
+      { label: 'Liquid + House', data: liqH, borderColor: '#a78bfa', backgroundColor: 'transparent', borderWidth: 1.5, tension: .25 },
+    ]},
+    options: {
+      maintainAspectRatio: false, responsive: true,
+      plugins: { legend: { labels: { boxWidth: 10 } } },
+      scales: { y: { ticks: { callback: v => fmtAUDc(v) } } }
+    }
+  });
+
+  const catName = {}; for (const c of state.categories) catName[c.id] = c.name;
+  const catTotals = {};
+  for (const it of state.items) {
+    if (it.flags.includes('debt')) continue;
+    const k = catName[it.categoryId] || 'Other';
+    catTotals[k] = (catTotals[k]||0) + (+it.value||0);
+  }
+  const catLabels = Object.keys(catTotals).filter(k => catTotals[k] > 0);
+  const catVals = catLabels.map(k => catTotals[k]);
+
+  if (donutObj) donutObj.destroy();
+  donutObj = new Chart(document.getElementById('donutChart'), {
+    type: 'doughnut',
+    data: { labels: catLabels, datasets: [{ data: catVals, backgroundColor: PALETTE, borderColor: '#0b0d10', borderWidth: 2 }]},
+    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } },
+      tooltip: { callbacks: { label: ctx => `${ctx.label}: ${fmtAUD(ctx.parsed)}` } } } }
+  });
+
+  let liqV=0, illiq=0, prop=0, sup=0;
+  for (const it of state.items) {
+    if (it.flags.includes('debt')) continue;
+    const v = +it.value||0;
+    if (it.flags.includes('property')) prop += v;
+    else if (it.flags.includes('super')) sup += v;
+    else if (it.flags.includes('liquid')) liqV += v;
+    else illiq += v;
+  }
+  const liqLabels = ['Liquid','Illiquid','Super','Property'].filter((_,i)=>[liqV,illiq,sup,prop][i]>0);
+  const liqVals = [liqV,illiq,sup,prop].filter(v=>v>0);
+  if (liqObj) liqObj.destroy();
+  liqObj = new Chart(document.getElementById('liqChart'), {
+    type: 'doughnut',
+    data: { labels: liqLabels, datasets: [{ data: liqVals, backgroundColor: PALETTE, borderColor: '#0b0d10', borderWidth: 2 }]},
+    options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } },
+      tooltip: { callbacks: { label: ctx => `${ctx.label}: ${fmtAUD(ctx.parsed)}` } } } }
+  });
+}
+
+function escapeHtml(s) { return String(s||'').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function escapeAttr(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+document.getElementById('snapshotBtn').addEventListener('click', () => {
+  const catName = {}; for (const c of state.categories) catName[c.id] = c.name;
+  const items = state.items.map(it => ({ ...it, categoryName: catName[it.categoryId] }));
+  state.snapshots.push({ id: uid(), date: new Date().toISOString(), items, totals: computeTotals(items) });
+  save(state); render();
+});
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `net-worth-${new Date().toISOString().slice(0,10)}.json`;
+  a.click(); URL.revokeObjectURL(url);
+});
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (!confirm('Reset to demo data? This wipes your edits on this device.')) return;
+  state = defaultState(); save(state); render();
+});
+document.getElementById('addCatBtn').addEventListener('click', () => {
+  const name = prompt('New category name?');
+  if (!name) return;
+  state.categories.push({ id: 'c-'+uid(), name: name.trim(), order: state.categories.length, color: PALETTE[state.categories.length % PALETTE.length] });
+  save(state); render();
+});
+
+const TICKER = [
+  { sym: '^GSPC', label: 'S&P 500', price: 7165.08, ccy: 'USD', chg: 0.80 },
+  { sym: 'AAPL', label: 'Apple', price: 271.06, ccy: 'USD', chg: -0.87 },
+  { sym: 'MSFT', label: 'Microsoft', price: 512.40, ccy: 'USD', chg: 0.42 },
+  { sym: 'GOOGL', label: 'Alphabet', price: 198.55, ccy: 'USD', chg: 1.13 },
+  { sym: 'AMZN', label: 'Amazon', price: 235.10, ccy: 'USD', chg: -0.31 },
+  { sym: 'NVDA', label: 'Nvidia', price: 178.20, ccy: 'USD', chg: 2.45 },
+  { sym: 'META', label: 'Meta', price: 612.30, ccy: 'USD', chg: 0.56 },
+  { sym: 'TSLA', label: 'Tesla', price: 348.90, ccy: 'USD', chg: -1.22 },
+  { sym: 'VTS.AX', label: 'Vanguard US Total Mkt (ASX)', price: 491.37, ccy: 'AUD', chg: 0.53 },
+];
+function renderTicker() {
+  const html = TICKER.map(t => {
+    const cls = t.chg > 0 ? 'up' : t.chg < 0 ? 'down' : '';
+    const arrow = t.chg > 0 ? '▲' : t.chg < 0 ? '▼' : '•';
+    const sign = t.chg > 0 ? '+' : '';
+    return `<span class="ticker-item">
+      <span class="sym">${t.sym}</span>
+      <span>${t.label}</span>
+      <span class="mono">${t.ccy} ${t.price.toFixed(2)}</span>
+      <span class="${cls} mono">${arrow} ${sign}${t.chg.toFixed(2)}%</span>
+    </span>`;
+  }).join('');
+  document.getElementById('tickerTrack').innerHTML = html + html;
+}
+renderTicker();
+
+render();
+</script>
+</body>
+</html>
